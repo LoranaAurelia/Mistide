@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "mistide_skyblock_bridge",
+  "version": "0.1.0",
+  "name": "Mistide Skyblock Bridge",
+  "license": "MIT",
+  "contact": {
+    "sources": "https://github.com/LoranaAurelia/Mistide",
+    "issues": "https://github.com/LoranaAurelia/Mistide/issues"
+  },
+  "description": "Connects supported SkyBlock marker pipelines to Iris on the client.",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "dev.mistide.skyblock.BridgeClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.0",
+    "java": ">=25",
+    "minecraft": [
+      "~26.2",
+      "~26.3"
+    ],
+    "iris": ">=1.11.4",
+    "fabric-lifecycle-events-v1": "*"
+  }
+}

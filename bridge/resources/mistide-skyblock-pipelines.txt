@@ -1,0 +1,19 @@
+# Fabric id   pipeline id   Iris program
+stella stella:lines LINES
+stella stella:lines_through_walls LINES
+stella stella:filled BASIC
+stella stella:filled_through_walls BASIC
+odin minecraft:odin/lines_esp LINES
+odin minecraft:odin/lines_translucent_esp LINES
+odin minecraft:odin/quads_opaque BASIC
+odin minecraft:odin/quads_translucent BASIC
+odin minecraft:odin/quads_esp BASIC
+odin minecraft:odin/quads_translucent_esp BASIC
+noammaddons noammaddons:pipeline/lines LINES
+noammaddons noammaddons:pipeline/lines_through_walls LINES
+noammaddons noammaddons:pipeline/filled BASIC
+noammaddons noammaddons:pipeline/filled_through_walls BASIC
+noammaddons noammaddons:pipeline/circle_filled BASIC
+noammaddons noammaddons:pipeline/circle_filled_through_walls BASIC
+skyblockcollectiontracker skyblockcollectiontracker:pipeline/line_through_walls LINES
+skyblockcollectiontracker skyblockcollectiontracker:pipeline/highlight BASIC

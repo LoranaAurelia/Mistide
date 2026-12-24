@@ -1,0 +1,78 @@
+package dev.mistide.skyblock;
+import @PIPELINE@;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
+import net.irisshaders.iris.api.v0.IrisProgram;
+import java.util.*;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+
+public final class Probe {
+    static void check(boolean condition, String label) {
+        if(!condition) throw new AssertionError(label);
+    }
+    static RenderPipeline create(String id, boolean line) {
+        var source = line?RenderPipelines.LINES:RenderPipelines.DEBUG_QUADS;
+        String kind = line?"core/rendertype_lines":"core/position_color";
+        return RenderPipeline.builder().withLocation(Identifier.parse(id))
+            .withVertexShader(kind).withFragmentShader(kind)
+            .withVertexBinding(0,source.getVertexFormatBinding(0))
+            .withPrimitiveTopology(source.getPrimitiveTopology()).build();
+    }
+    public static void main(String[] args) {
+        try { test(args); } catch(Throwable t) {t.printStackTrace(System.err); System.exit(1);}
+    }
+    static void test(String[] args) throws Exception {
+        // Provide the development flag expected by Iris in a headless JVM.
+        var launcher=net.fabricmc.loader.impl.launch.FabricLauncher.class;
+        net.fabricmc.loader.impl.launch.FabricLauncherBase.setLauncher(
+            (net.fabricmc.loader.impl.launch.FabricLauncher)java.lang.reflect.Proxy.newProxyInstance(
+                launcher.getClassLoader(),new Class<?>[]{launcher},(proxy,method,arguments)->{
+                    if(method.getName().equals("isDevelopment"))return false;
+                    throw new UnsupportedOperationException(method.getName());
+                }));
+        var api = PipelineLinks.adapter(args[0]);
+        check(!api.pipelines().isEmpty(),"vanilla registry");
+        var simulated = new ArrayList<RenderPipeline>();
+        var backend = new PipelineLinks.Backend() {
+            public List<?> pipelines(){return simulated;}
+            public String location(Object p){return api.location(p);}
+            public boolean compatible(Object p,IrisProgram rule){return api.compatible(p,rule);}
+            public void assign(Object p,IrisProgram rule){api.assign(p,rule);}
+        };
+        var bridge = new PipelineLinks(backend,k -> true);
+        check(bridge.pending()==18,"mapping count");
+        var stellaOnly = new PipelineLinks(backend,k -> k.equals("stella"));
+        check(stellaOnly.pending()==4,"mod gating");
+        check(new PipelineLinks(backend,k -> false).pending()==0,"absent mods");
+        simulated.add(create("stella:oit/lines",true));
+        simulated.add(create("minecraft:pipeline/outline_cull",true));
+        simulated.add(create("other:lines",true));
+        simulated.add(create("stella:lines",false));
+        bridge.scan();
+        check(bridge.results().size()==1 && bridge.results().get("stella:lines")==PipelineLinks.Outcome.SKIPPED,"wrong format / foreign IDs");
+        simulated.clear();
+        try(var reader=new BufferedReader(new InputStreamReader(Probe.class.getResourceAsStream("/mistide-skyblock-pipelines.txt"),StandardCharsets.UTF_8))){
+            for(String row;(row=reader.readLine())!=null;){
+                if(row.startsWith("#")||row.isBlank())continue;
+                var cols=row.split(" ");
+                var pipe=create(cols[1],cols[2].equals("LINES"));
+                if(cols[0].equals("noammaddons"))api.assign(pipe,IrisProgram.valueOf(cols[2]));
+                simulated.add(pipe);
+            }
+        }
+        bridge.scan();
+        var before=bridge.results();
+        for (var pipeline : simulated) {
+            var assigned=net.irisshaders.iris.pipeline.IrisPipelines.getPipeline(null,pipeline);
+            String expected=pipeline.getLocation().getPath().replace("pipeline/","").contains("line")
+                ? "LINES" : "BASIC_COLOR";
+            check(assigned!=null && assigned.name().equals(expected),pipeline.getLocation()+" mapped to "+assigned);
+        }
+        check(bridge.pending()==0 && Collections.frequency(before.values(),PipelineLinks.Outcome.ADDED)==12
+            && Collections.frequency(before.values(),PipelineLinks.Outcome.EXISTING)==6,before.toString());
+        bridge.scan();
+        check(bridge.results().equals(before),"unchanged registry must not be rebound");
+        System.out.println("PASS "+args[0]+" registry, shape guards, late registration, 12 added, 6 preserved, idempotent");
+    }
+}

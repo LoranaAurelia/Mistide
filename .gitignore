@@ -1,0 +1,14 @@
+.checks/
+reports/
+.idea/
+.vscode/
+*.jar
+*.zip
+*.log
+.env*
+*.bak
+*.class
+dist/
+upstream/*.zip
+__pycache__/
+*.pyc

@@ -1,0 +1,30 @@
+package dev.mistide.skyblock;
+
+import java.util.*;
+import @PIPELINE@;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.irisshaders.iris.api.v0.IrisApi;
+import net.irisshaders.iris.api.v0.IrisProgram;
+
+final class Backend@VERSION@ implements PipelineLinks.Backend {
+    public List<?> pipelines() {
+        @LIST@
+    }
+    public String location(Object value) { return ((RenderPipeline)value).getLocation().toString(); }
+    public boolean compatible(Object value,IrisProgram program) {
+        var pipeline=(RenderPipeline)value;
+        var format=pipeline.getVertexFormatBinding(0);
+        String topology=pipeline.getPrimitiveTopology().name();
+        if (program==IrisProgram.LINES)
+            return format==DefaultVertexFormat.POSITION_COLOR_NORMAL_LINE_WIDTH && topology.equals("LINES");
+        return program==IrisProgram.BASIC && format==DefaultVertexFormat.POSITION_COLOR &&
+            switch(topology) {
+                case "QUADS","TRIANGLES","TRIANGLE_STRIP","TRIANGLE_FAN" -> true;
+                default -> false;
+            };
+    }
+    public void assign(Object value,IrisProgram program) {
+        IrisApi.getInstance().assignPipeline((RenderPipeline)value,program);
+    }
+}
