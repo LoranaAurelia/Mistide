@@ -119,7 +119,11 @@ void main(){
 #elif defined(UNLIT)
     scene=base;
 #elif defined(WEATHER)
-    base.a*=mix(.58,.75,snowBlend);
+    // Blue atlas streaks can overwhelm stone and grass in peripheral vision.
+    vec3 drop=vec3(.83,.925,1.)*max(luma(base.rgb),base.b*.70);
+    base.rgb=mix(base.rgb,drop,.78*(1.-snowBlend));
+    float snowOpacity=mix(.26,.52,smoothstep(.7,3.5,length(vView)));
+    base.a*=mix(.44,snowOpacity,snowBlend);
     base.rgb*=mix(vec3(.75,.813,.89),vec3(.98,.993,1.),dayFactor());
     scene=base;
 #elif defined(SURFACE)

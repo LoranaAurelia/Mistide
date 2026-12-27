@@ -102,6 +102,8 @@ def pack():
         props+=f'program.{folder}/composite2.enabled=LENS_GLOW\n'
         props+=f'program.{folder}/composite1.enabled=COLOR_SPILL\n'
         post=POST | ROOM | dict.fromkeys(GRID,'grid_filter') if folder=='world0' else POST
+        if folder in ('world1','world-1'):
+            post=post | {'deferred3':'dimension_background'}
         if folder=='world0':
             for key in GRID:
                 props+=f'program.world0/{key}.enabled=WORLD_LAMPS && TERRAIN_SHADOWS && ROOM_LIGHTING\n'

@@ -281,6 +281,9 @@ class Test:
             self.screen('deferred1','colortex5',2)
             self.screen('deferred2','resolved')
             self.tex['colortex0'],self.tex['resolved']=self.tex['resolved'],self.tex['colortex0']
+        if self.dim in ('world1','world-1') and f'shaders/{self.dim}/deferred3.fsh' in self.files:
+            self.screen('deferred3','resolved')
+            self.tex['colortex0'],self.tex['resolved']=self.tex['resolved'],self.tex['colortex0']
         if self.transparent:
             self.Enable(3042)
             self.BlendFuncSeparate(770,771,1,771)

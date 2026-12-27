@@ -18,9 +18,14 @@ vec3 localIrradiance(vec3 viewPosition,vec3 viewNormal,float block){
     // Preserve a readable toe while replacing some generic warm block
     // light with the measured hue. Compress energy from banks of lamps.
     float energy=peak/(peak+mix(.34,.20,window));
+    energy*=1.-.24*smoothstep(1.2,4.5,peak);
     vec3 color=mix(tint,vec3(1.),.055);
     // Counteract the amber lightmap underneath blue/cyan windows.
     color*=mix(vec3(1.),vec3(.89,1.08,1.23),window);
     vec3 gain=color*mix(.58,1.16,window)-mix(.15,.54,window);
+    // Remove the vanilla amber cast only where an unfiltered, cool lamp
+    // dominates. Preserve the hue of dyed panes and mixed lighting.
+    float cool=smoothstep(.035,.215,tint.b-tint.r)*(1.-window);
+    gain+=cool*vec3(-.43,-.14,.22);
     return clamp(gain*energy*gate*LOCAL_GAIN,vec3(-.48),vec3(.76));
 }

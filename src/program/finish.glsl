@@ -40,9 +40,9 @@ vec3 distantFocus(vec2 uv,vec3 center){
     float edge=length((uv-.5)*vec2(viewWidth/viewHeight,1.));
     float depth=textureLod(depthtex0,uv,0.).r;
     float z=-rayAt(uv,depth).z;
-    float blur=smoothstep(.12,.44,edge)*smoothstep(DOF_START,DOF_START+9.,z);
+    float blur=smoothstep(.16,.63,edge)*smoothstep(DOF_START,DOF_START+14.,z);
     if(blur<.01 || depth>=.999999) return center;
-    vec2 d=max(1.65,viewHeight*.00255)*DOF_GAIN*blur/vec2(viewWidth,viewHeight);
+    vec2 d=max(1.05,viewHeight*.0021)*DOF_GAIN*blur/vec2(viewWidth,viewHeight);
     const vec2 disk[8]=vec2[8](vec2(.58,0),vec2(0,.58),vec2(-.58,0),vec2(0,-.58),
         vec2(.71,.71),vec2(.71,-.71),vec2(-.71,.71),vec2(-.71,-.71));
     vec3 sum=2.*center;
@@ -54,7 +54,8 @@ vec3 distantFocus(vec2 uv,vec3 center){
         sum+=w*textureLod(colortex0,q,0.).rgb;
         weight+=w;
     }
-    return mix(center,sum/weight,.86*blur);
+    // Leave a sharp contribution for leaf cutouts, signs and thin geometry.
+    return mix(center,sum/weight,.69*blur);
 }
 #endif
 void main(){
@@ -81,10 +82,16 @@ void main(){
     float warm=smoothstep(.06,.44,soft.r-soft.b);
     vec3 dye=(soft.rgb-vec3(luma(soft.rgb)*.78))*mix(1.,.46,warm);
     float strength=max(soft.r,max(soft.g,soft.b));
+    // Broad banks of lights already color the surface in the local grid.
+    // Limit the second application of dye, especially on saturated wood.
+    float spillWeight=1.;
+#if defined(OVERWORLD) && defined(WORLD_LAMPS) && defined(TERRAIN_SHADOWS) && defined(ROOM_LIGHTING)
+    spillWeight-=.48*smoothstep(.17,.81,strength)*(1.-smoothstep(6.,14.,z));
+#endif
     float keepSurface=1.-smoothstep(.58,.98,max(c.r,max(c.g,c.b)));
     // Preserve the hue encoded by a small soul lantern, even against warm
     // vanilla block light. Saturate the local effect, never the whole image.
-    c+=dye*(c+.12)*SPILL_GAIN*block*accept*keepSurface*mix(1.85,.88,strength);
+    c+=dye*(c+.12)*SPILL_GAIN*block*accept*keepSurface*mix(1.85,.88,strength)*spillWeight;
     c+=soft.rgb*(c+.05)*(.16*block*SPILL_GAIN*accept*keepSurface*LAMP_POOL);
 #endif
 #ifdef SOFT_BLOOM
@@ -93,7 +100,7 @@ void main(){
               texture(colortex4,uv+vec2(-d.x,d.y)).rgb+texture(colortex4,uv+vec2(d.x,-d.y)).rgb;
     vec3 halo=glow*.25;
 #ifdef COLOR_SPILL
-    halo+=mix(soft.rgb,vec3(luma(soft.rgb)),.28*warm)*.45*accept;
+    halo+=mix(soft.rgb,vec3(luma(soft.rgb)),.28*warm)*.45*accept*spillWeight;
 #endif
     c+=min(halo,vec3(1.))*BLOOM_GAIN*(1.-.85*smoothstep(.46,.97,luma(c)));
 #endif

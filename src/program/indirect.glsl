@@ -32,7 +32,11 @@ void main(){
     vec3 rgb=textureLod(colortex0,uv,0.).rgb;
     vec4 material=textureLod(colortex1,uv,0.);
     float exposure=1.-smoothstep(.38,.89,luma(rgb));
-    float receive=(1.-smoothstep(.02,.45,max(material.r,max(material.g,material.b))))*exposure;
+    float unlit=1.-smoothstep(.02,.45,max(material.r,max(material.g,material.b)));
+    float receive=unlit*exposure;
+#if defined(WORLD_LAMPS) && defined(TERRAIN_SHADOWS)
+    result.rgb=localIrradiance(p,normal,material.a)*unlit*mix(.45,1.,exposure)*smoothstep(.42,.85,z);
+#endif
     if(receive<.001) return;
     float ao=0.;
     vec3 light=vec3(0.);
@@ -62,10 +66,7 @@ void main(){
     float dark=min(.31,ao*.094)*CONTACT_GAIN*mix(.48,1.,smoothstep(.04,.23,luma(rgb)));
     vec3 bounce=min(light*.27,vec3(.44))*BOUNCE_GAIN*smoothstep(.055,.49,material.a);
     // Signed fractional correction. Do not blur the scene or the ore detail.
-    result.rgb=(bounce-dark)*fade*receive;
-#if defined(WORLD_LAMPS) && defined(TERRAIN_SHADOWS)
-    result.rgb+=localIrradiance(p,normal,material.a)*receive*smoothstep(.42,.85,z);
-#endif
+    result.rgb+=(bounce-dark)*fade*receive;
 #else
     result=vec4(0.);
 #endif

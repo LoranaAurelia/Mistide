@@ -1,4 +1,4 @@
-# Mistide 0.3.4 · Source and licensing
+# Mistide 0.3.5 · Source and licensing
 
 This is a selective adaptation of [Glimmer 1.5.2](https://modrinth.com/shader/glimmer-shaders/version/1dD3KC4h) by Josh Britain (jbritain), under MIT. The full upstream notice is in LICENSE-Glimmer.txt. The release archive is pinned by SHA-512 in tools/build.py.
 

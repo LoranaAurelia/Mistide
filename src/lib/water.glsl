@@ -43,6 +43,17 @@ vec3 traceShore(vec3 start,vec3 ray,vec3 miss){
     return miss;
 }
 #endif
+#ifdef WATER_RIPPLES
+// Analytic slope of a smooth, non-periodic height field. Unlike screen
+// derivatives, its orientation is stable as the camera turns.
+vec2 swellGradient(vec2 p){
+    vec2 cell=floor(p), f=fract(p);
+    vec2 u=f*f*(3.-2.*f);
+    float a=hash21(cell), b=hash21(cell+vec2(1.,0.));
+    float c=hash21(cell+vec2(0.,1.)), d=hash21(cell+1.);
+    return 6.*f*(1.-f)*vec2(mix(b-a,d-c,u.y),mix(c-a,d-b,u.x));
+}
+#endif
 vec4 surfaceWater(vec3 vp,vec3 world,vec3 N,vec3 tint){
     vec2 uv=gl_FragCoord.xy/vec2(viewWidth,viewHeight);
     float bed=texture(depthtex1,uv).r;
@@ -66,17 +77,47 @@ vec4 surfaceWater(vec3 vp,vec3 world,vec3 N,vec3 tint){
 #endif
     vec2 slope=vec2(0.);
 #ifdef WATER_RIPPLES
-    float a=dot(p,vec2(1.25,2.08))+.97*time;
-    float b=dot(p,vec2(-2.81,1.46))-1.13*time;
-    slope=vec2(cos(a)+.65*sin(b),sin(b)+.5*cos(a))*.039;
-    slope+=vec2(sin(p.x*6.+b+time),cos(p.y*7.+a))*.015;
+    // Bend the wave fronts in world space. Two unwarped crossing sines
+    // formed a very visible checkerboard on a broad, open sea.
+    float span=length(fwidth(world.xz));
+    vec2 warp=vec2(noise2(p*.28+vec2(.09,-.04)*time),
+                   noise2(p*.41+vec2(-.07,.06)*time+13.))-.5;
+    float a=dot(p,vec2(1.25,2.08))+.97*time+warp.x*5.;
+    float b=dot(p,vec2(-2.81,1.46))-1.13*time+warp.y*4.;
+    float swell=sin(dot(p,vec2(.59,-.78))+.65*time+dot(warp,vec2(3.2,1.6)));
+    float dist=length(vp);
+    float offshore=smoothstep(5.,19.,dist);
+    slope=vec2(.009,-.012)*swell;
+    slope+=(vec2(.016,.028)*cos(a)+vec2(-.021,.012)*sin(b))*
+           (1.-smoothstep(.20,1.13,span));
+    slope+=vec2(sin(p.x*6.+b+time),cos(p.y*7.+a))*.014*(1.-smoothstep(.05,.48,span));
+    // Fade all regular waves together. Use two oblique scales so the
+    // far field retains a soft swell even when fine ripples alias.
+    if(offshore>0.){
+        mat2 basis=mat2(.8,.6,-.6,.8);
+        // Break up long ridges without reintroducing a directional sine.
+        // Filter the displacement too, before it can shimmer at the horizon.
+        float mid=1.-smoothstep(.22,1.55,span);
+        vec2 q=basis*p+warp*(1.35*mid);
+        vec2 broad=swellGradient(q*vec2(.12,.18)+time*vec2(.067,-.091));
+        vec2 crossSea=swellGradient(transpose(basis)*p*vec2(.40,.32)+time*vec2(-.13,.10)+5.+warp.yx*(.58*mid));
+        vec2 farSlope=transpose(basis)*(broad*vec2(.009,.013))
+                     +basis*crossSea*(.016*mid);
+        float detail=1.-smoothstep(.10,.68,span);
+        if(detail>0.){
+            vec2 ripple=swellGradient(q*vec2(.82,1.19)+time*vec2(.31,-.25));
+            farSlope+=transpose(basis)*ripple*(.014*detail);
+        }
+        slope=mix(slope,farSlope,offshore);
+    }
     if(rainStrength>.02 && vLight.y>.81){
         vec2 cell=floor(p*2.);
         vec2 r=fract(p*2.)-.5;
         float wave=fract(time*1.47+hash21(cell));
-        slope+=rainStrength*(1.-snowBlend)*r*.49*(1.-wave)*exp2(-420.*pow2(length(r)-wave*.5));
+        slope+=rainStrength*(1.-snowBlend)*r*.49*(1.-wave)*exp2(-420.*pow2(length(r)-wave*.5))
+              *(1.-smoothstep(.055,.27,span));
     }
-    slope*=1.-smoothstep(24.,100.,length(vp));
+    slope*=(1.-smoothstep(.95,5.5,span))*(1.-smoothstep(46.,175.,dist));
 #endif
     vec3 n=unit(N+vec3(slope.x,0.,slope.y)*abs(N.y)+sideSlope);
     vec3 v=unit(world);
@@ -117,5 +158,8 @@ vec4 surfaceWater(vec3 vp,vec3 world,vec3 N,vec3 tint){
     float waterWeight=(1.-fresnel)*(isEyeInWater==1?.19:density);
     float alpha=clamp(waterWeight+fresnel,.16,.99);
     vec3 c=(water*lit*waterWeight+reflection*fresnel+light*vec3(.29,.27,.25))/alpha;
+#ifdef OVERWORLD
+    if(isEyeInWater==0)alpha=mix(alpha,1.,smoothstep(.64,1.,length(vp)/max(32.,far))*(1.-side));
+#endif
     return vec4(mist(c,world,skyOpen),alpha);
 }

@@ -129,7 +129,7 @@ vec3 shade(vec4 base,vec2 coord,vec2 light,vec3 normal,vec4 tangent,vec3 pos,int
     lampHue=mix(vec3(.935,.929,.96),vec3(1.,.839,.667),smoothstep(.28,.84,block));
     lampHue=mix(lampHue,vec3(1.,.902,.785),smoothstep(.87,1.,block));
 #endif
-    vec3 lamp=lampHue*falloff*.845*LAMP_GAIN*(1.-.38*skylit);
+    vec3 lamp=lampHue*falloff*.845*LAMP_GAIN*(1.-.50*skylit);
 #ifdef OVERWORLD
     // Shape mid/high block-light levels, retaining the unlit floor. Use
     // the lightmap so a hanging lantern still lights the floor out of view.
@@ -162,6 +162,15 @@ vec3 shade(vec4 base,vec2 coord,vec2 light,vec3 normal,vec4 tangent,vec3 pos,int
         vec3 hemi=mix(vec3(.48,.42,.39),vec3(.84,.942,1.),sat(reflect(-view,n).y*.75+.41));
         specLight=fres*min(1.45,nl*D*vis)*key*direct*.64;
         specLight+=env*(ambient*hemi+lamp*.42+hand*.66)*ao*(metal?.87:.58)*(1.-.64*a);
+#if defined(OVERWORLD) && defined(BLOCKS) && !defined(FLUID)
+        // A thin sky sheen on exposed paving. Keep porous and grassy
+        // surfaces matte and leave the polished material response alone.
+        if(wet>.03 && !metal){
+            float chroma=max(base.r,max(base.g,base.b))-min(base.r,min(base.g,base.b));
+            float coat=wet*ao*(1.-smoothstep(.08,.26,chroma))*(1.-smoothstep(.25,.65,spec.r));
+            specLight+=coat*pow2(1.-nv)*(.048*ambient*hemi+.023*lamp);
+        }
+#endif
 #if defined(LAB_PBR) && defined(BLOCKS) && !defined(FLUID)
         // Keep the stone matrix matte. Smoothness and reflectance come
         // from the material, so the same path works with non-ore packs.
@@ -220,6 +229,14 @@ vec3 shade(vec4 base,vec2 coord,vec2 light,vec3 normal,vec4 tangent,vec3 pos,int
     float selfLight=max(m.emission,local);
     color=mix(color,base.rgb*(1.+.105*selfLight),selfLight);
     color+=emitter*.044;
+#ifdef NETHER
+    // Preserve differences between glowing seams and cooler crust on lava
+    // lakes. A screen-filling source needs much less secondary bloom.
+    if(id==1022){
+        color=mix(color,base.rgb*vec3(1.01,.93,.86),.84);
+        emitter*=.30+.26*smoothstep(.40,.89,base.g);
+    }
+#endif
 #ifdef OVERWORLD
     if(id==1011) color=mix(color,vec3(1.06,.938,.775),.44*smoothstep(.46,.92,base.g));
     // A very short, cool air perspective, never applied to open sky or water.

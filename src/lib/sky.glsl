@@ -17,14 +17,15 @@ float starBand(vec3 d){
     float core=exp2(-29.*w)*(.21+.79*noise2(p*19.));
     return (core+.69*exp2(-w*8.))*dust*(.36+.83*drift);
 }
-vec3 endSky(vec3 d){
-    vec3 c=mix(vec3(.017,.012,.034),vec3(.068,.033,.102),smoothstep(-.42,.2,d.y));
+vec3 endSky(vec3 d,float spark){
+    vec3 c=endGradient(d);
 #ifdef SKY_STARS
-    vec3 star=starField(d)*vec3(.57,.51,.78)+starBand(d)*vec3(.49,.302,.613);
-    c+=star*smoothstep(-.03,.4,d.y)*STAR_GAIN;
+    vec3 star=spark*vec3(.57,.51,.78)+starBand(d)*vec3(.49,.302,.613);
+    c+=star*smoothstep(-.06,.34,d.y)*STAR_GAIN;
 #endif
     return c;
 }
+vec3 endSky(vec3 d){return endSky(d,starField(d));}
 // A server can advance several world days while displaying the same night.
 // Eight cycles fit the 3600 s Iris clock without locking to vanilla days.
 float auroraEnvelope(float t){
@@ -39,20 +40,20 @@ vec3 cloudSky(vec3 d){
     vec3 sun=sunDir();
     float h=sat(d.y);
     float day=dayFactor();
-    float twilight=1.-smoothstep(.0,.25,abs(sun.y));
+    float twilight=(1.-smoothstep(.03,.34,abs(sun.y)))*(1.-rainStrength);
     float sunView=sat(dot(d,sun));
-    vec3 horizon=fogTint(d);
-    vec3 pole=mix(vec3(.023,.046,.112),vec3(.231,.474,.849),day);
-    pole=mix(pole,vec3(.225,.316,.45)*(.45+.55*day),rainStrength);
-    vec3 c=mix(horizon,pole,sqrt(sat(h*1.16)));
-    c+=vec3(.21,.18,.135)*pow(sunView,13.)*(1.-rainStrength);
-    c+=vec3(.095,.12,.17)*pow(sat(dot(d,-sun)),18.)*(1.-day)*moonLight();
+    vec3 peach=mix(vec3(.966,.526,.379),weatherTint(),.38);
+    vec3 c=airGradient(d,fogTint(d),sun,day,twilight,sunView,peach);
 #ifdef SKY_STARS
     vec3 night=starField(d)*vec3(.77,.81,.96)+starBand(d)*vec3(.305,.219,.464)*mix(1.,.63,moonLight());
     c+=night*(1.-day)*(1.-rainStrength)*STAR_GAIN*smoothstep(.015,.26,h);
 #endif
-    if(d.y<.005) return c;
     vec2 p=d.xz/(h+.141);
+#if CLOUD_LAYERS == 2
+    // Compute the footprint before the split at the horizon.
+    float footprint=length(fwidth(p))*1.94;
+#endif
+    if(d.y<=0.)return c;
     float time=frameTimeCounter;
 #ifdef AURORA
     float strength=auroraEnvelope(time)*smoothstep(.06,.38,-sun.y)*(1.-rainStrength);
@@ -73,12 +74,13 @@ vec3 cloudSky(vec3 d){
     float detail=noise2(rot*q*13.7);
     float n=.49*low+.25*mid+.16*fine+.10*detail;
 #if CLOUD_LAYERS == 2
-    n+=(noise2(q*32.+detail)-.5)*.073+(noise2(rot*q*68.)-.5)*.037;
+    n+=(noise2(q*32.+detail)-.5)*.065*(1.-smoothstep(.014,.045,footprint));
+    n+=(noise2(rot*q*68.)-.5)*.029*(1.-smoothstep(.005,.02,footprint));
 #endif
     float edge=n-.554+.185*rainStrength-.067*(1.-day);
     float profile=smoothstep(.015,.20,h);
     vec3 lit=mix(vec3(.262,.307,.433),vec3(.984,.986,1.),day);
-    lit=mix(lit,weatherTint(),twilight*(.58+.24*sunView));
+    lit=mix(lit,peach,twilight*(.42+.43*sunView));
     vec3 shade=mix(vec3(.075,.109,.197),vec3(.618,.707,.848),day);
     float cover=noise2(q+sun.xz*.12+vec2(.09,.03));
     float billow=sat(.36+1.75*(cover-low)+.45*(.5-fine)+.28*(.5-detail)+edge*1.44);
@@ -89,5 +91,5 @@ vec3 cloudSky(vec3 d){
     float veil=smoothstep(.52,.83,noise2(wisp)*.63+noise2(wisp*2.31)*.37);
     c=mix(c,lit,.23*veil*profile);
 #endif
-    return mix(c,cloud,smoothstep(-.031,.046,edge)*profile*.975);
+    return mix(c,cloud,smoothstep(-.052,.059,edge)*profile*.965);
 }
